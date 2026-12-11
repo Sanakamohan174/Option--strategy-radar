@@ -44,6 +44,6 @@ python app.py
 # open http://127.0.0.1:8642
 ```
 
-Works with NIFTY, BANKNIFTY, FINNIFTY, SENSEX and any F&O stock — pick from the dropdown or type any symbol.
+Works with NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY and any NSE F&O stock (SENSEX options trade on BSE, so they are not available) — pick from the dropdown or type any symbol.
 
 > ⚠️ Educational tool only — not investment advice. Options involve substantial risk.

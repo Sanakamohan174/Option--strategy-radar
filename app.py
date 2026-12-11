@@ -17,9 +17,12 @@ HEADERS = {
 }
 YUA = {"User-Agent": HEADERS["User-Agent"]}
 
-INDEX_SYMBOLS = {"NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "SENSEX", "NIFTYNXT50"}
+INDEX_SYMBOLS = {"NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTYNXT50"}
+# SENSEX options trade on BSE, not NSE: NSE's option-chain API has no SENSEX chain.
+NOT_ON_NSE = {"SENSEX", "BANKEX"}
 YAHOO_MAP = {"NIFTY": "^NSEI", "BANKNIFTY": "^NSEBANK", "SENSEX": "^BSESN"}
-LOT_FALLBACK = {"NIFTY": 75, "BANKNIFTY": 35, "FINNIFTY": 65, "MIDCPNIFTY": 120,
+# Index lot sizes as revised by NSE (in force from the Jan 2026 contracts).
+LOT_FALLBACK = {"NIFTY": 65, "BANKNIFTY": 30, "FINNIFTY": 60, "MIDCPNIFTY": 120, "NIFTYNXT50": 25,
                 "RELIANCE": 500, "HDFCBANK": 550, "INFY": 300, "TCS": 175, "ICICIBANK": 700}
 
 _sess = None
@@ -34,10 +37,12 @@ def nse():
         if _sess is None:
             s = requests.Session()
             s.headers.update(HEADERS)
-            try:
-                s.get("https://www.nseindia.com/", timeout=20)
-            except requests.RequestException:
-                pass
+            # NSE sets the cookies its API needs on the HTML pages: visit them first.
+            for page in ("https://www.nseindia.com/", "https://www.nseindia.com/option-chain"):
+                try:
+                    s.get(page, timeout=20)
+                except requests.RequestException:
+                    pass
             _sess = s
         return _sess
 
@@ -48,7 +53,13 @@ def nse_get(url, params=None):
         try:
             r = nse().get(url, params=params, timeout=25)
             if r.status_code == 200:
-                return r.json()
+                try:
+                    return r.json()
+                except ValueError:
+                    # NSE answered with an HTML/blocked page instead of JSON: new session.
+                    with _sess_lock:
+                        _sess = None
+                    continue
             if r.status_code in (401, 403, 302, 307):
                 with _sess_lock:
                     _sess = None
@@ -59,6 +70,8 @@ def nse_get(url, params=None):
 
 
 def expiries(symbol):
+    if symbol in NOT_ON_NSE:
+        raise RuntimeError(f"{symbol} options trade on BSE; NSE has no option chain for it")
     data = nse_get("https://www.nseindia.com/api/option-chain-contract-info", {"symbol": symbol})
     return data.get("expiryDates") or []
 
@@ -204,6 +217,11 @@ def leg(grid, strike, typ, action):
             "price": round(float(px), 2),
             "oi": side.get("openInterest", 0),
             "iv": round(side.get("impliedVolatility", 0), 2)}
+
+
+def pct(side):
+    # NSE's option-chain-v3 spells it "pchange"; older endpoints used "pChange".
+    return side.get("pchange", side.get("pChange", side.get("PChange", 0))) or 0
 
 
 def legs_cost(legs):
@@ -559,14 +577,14 @@ def analyze(symbol, expiry=None, lite=False):
                         "pe_oi": pe.get("openInterest", 0),
                         "ce_chg": ce.get("changeinOpenInterest", 0),
                         "pe_chg": pe.get("changeinOpenInterest", 0),
-                        "ce_pct": round(ce.get("PChange", 0) or 0, 1),
-                        "pe_pct": round(pe.get("PChange", 0) or 0, 1),
+                        "ce_pct": round(pct(ce), 1),
+                        "pe_pct": round(pct(pe), 1),
                         "ce_lab": build_label(ce.get("openInterest", 0),
                                               ce.get("changeinOpenInterest", 0),
-                                              ce.get("PChange", 0) or 0),
+                                              pct(ce)),
                         "pe_lab": build_label(pe.get("openInterest", 0),
                                               pe.get("changeinOpenInterest", 0),
-                                              pe.get("PChange", 0) or 0)})
+                                              pct(pe))})
 
     return {
         "symbol": symbol, "spot": round(s, 2), "expiry": near, "dte": dte,
@@ -589,7 +607,7 @@ def analyze(symbol, expiry=None, lite=False):
 SCREENER_LIST = ["NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY",
                  "RELIANCE", "HDFCBANK", "ICICIBANK", "INFY", "TCS", "SBIN",
                  "ITC", "LT", "AXISBANK", "KOTAKBANK", "BHARTIARTL", "MARUTI",
-                 "TATAMOTORS", "ADANIENT", "SUNPHARMA", "BAJFINANCE"]
+                 "TMPV", "ADANIENT", "SUNPHARMA", "BAJFINANCE"]
 
 
 @app.route("/api/screener")
