@@ -13,7 +13,7 @@ HEADERS = {
                   "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     "Accept": "application/json, text/plain, */*",
     "Accept-Language": "en-US,en;q=0.9",
-    "Referer": "https://www.nseindia.in/option-chain",
+    "Referer": "https://www.nseindia.com/option-chain",
 }
 YUA = {"User-Agent": HEADERS["User-Agent"]}
 
@@ -35,7 +35,7 @@ def nse():
             s = requests.Session()
             s.headers.update(HEADERS)
             try:
-                s.get("https://www.nseindia.in/", timeout=20)
+                s.get("https://www.nseindia.com/", timeout=20)
             except requests.RequestException:
                 pass
             _sess = s
@@ -59,7 +59,7 @@ def nse_get(url, params=None):
 
 
 def expiries(symbol):
-    data = nse_get("https://www.nseindia.in/api/option-chain-contract-info", {"symbol": symbol})
+    data = nse_get("https://www.nseindia.com/api/option-chain-contract-info", {"symbol": symbol})
     return data.get("expiryDates") or []
 
 
@@ -68,7 +68,7 @@ def chain(symbol, expiry):
     params = {"type": kind, "symbol": symbol}
     if expiry:
         params["expiry"] = expiry
-    return nse_get("https://www.nseindia.in/api/option-chain-v3", params).get("records", {})
+    return nse_get("https://www.nseindia.com/api/option-chain-v3", params).get("records", {})
 
 
 def parse_expiry(d):
