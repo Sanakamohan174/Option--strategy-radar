@@ -13,7 +13,7 @@ HEADERS = {
                   "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     "Accept": "application/json, text/plain, */*",
     "Accept-Language": "en-US,en;q=0.9",
-    "Referer": "https://www.nseindia.com/option-chain",
+    "Referer": "https://www.nseindia.in/option-chain",
 }
 YUA = {"User-Agent": HEADERS["User-Agent"]}
 
@@ -38,7 +38,7 @@ def nse():
             s = requests.Session()
             s.headers.update(HEADERS)
             # NSE sets the cookies its API needs on the HTML pages: visit them first.
-            for page in ("https://www.nseindia.com/", "https://www.nseindia.com/option-chain"):
+            for page in ("https://www.nseindia.in/", "https://www.nseindia.in/option-chain"):
                 try:
                     s.get(page, timeout=20)
                 except requests.RequestException:
@@ -72,7 +72,7 @@ def nse_get(url, params=None):
 def expiries(symbol):
     if symbol in NOT_ON_NSE:
         raise RuntimeError(f"{symbol} options trade on BSE; NSE has no option chain for it")
-    data = nse_get("https://www.nseindia.com/api/option-chain-contract-info", {"symbol": symbol})
+    data = nse_get("https://www.nseindia.in/api/option-chain-contract-info", {"symbol": symbol})
     return data.get("expiryDates") or []
 
 
@@ -81,7 +81,7 @@ def chain(symbol, expiry):
     params = {"type": kind, "symbol": symbol}
     if expiry:
         params["expiry"] = expiry
-    return nse_get("https://www.nseindia.com/api/option-chain-v3", params).get("records", {})
+    return nse_get("https://www.nseindia.in/api/option-chain-v3", params).get("records", {})
 
 
 def parse_expiry(d):
